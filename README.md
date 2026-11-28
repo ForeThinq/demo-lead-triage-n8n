@@ -9,7 +9,7 @@
 
 Built by [Forethinq Labs](https://github.com/ForeThinq) as a working demo of the lead-flow automation we sell. Import it, connect your own accounts, and run it — everything below is exactly what the workflow does.
 
-**Status:** Hardened version — 23 nodes. Retested on 9 Nov 2026 in a local n8n (2.46.6): all 5 sample cases behaved correctly, spam included. The model verdicts in that run came from Gemini 3.1 Flash-Lite (live calls; Sheets and Gmail stubbed); the workflow as shipped calls Gemini 3.8 Flash, which still needs its own live scoring run — see **Tested on**. The first live run was 5 Nov 2026 with real form submissions; the model behind those scores can't be verified because the saved execution output is gone.
+**Status:** Two-model version — 26 nodes. Retested on 28 Nov 2026 in a local n8n (2.46.6): the full test list passed in both Asia/Kolkata and UTC — normal, invalid, empty, duplicate, resubmission after Invalid, spam, prompt injection, AI failure and API-down paths, on both the main and backup models. Scoring is done by **Gemini 4 Hydrogen** (main) with **Gemini 3.5 Flash-Lite** as backup — see **Tested on**. The first live run was 5 Nov 2026 with real form submissions; the model behind those scores can't be verified because the saved execution output is gone.
 
 ## What this is
 
@@ -46,9 +46,9 @@ flowchart LR
 1. **Lead Form** — a hosted n8n form (name, email, phone, company, service, budget, message).
 2. **Validate & Normalize** — cleans the input and lowercases the email. An invalid submission (no name, bad email, empty message) is still logged in the sheet with Status **Invalid** — never dropped silently.
 3. **Dedupe Check** — a filtered lookup reads only the rows for this one email address (it no longer reads the whole sheet). A repeat enquiry is logged with Status **Duplicate**: no second scoring, no second alert.
-4. **AI Classify (Gemini 3.8 Flash)** — scores the lead 0–100 with a category (HOT / WARM / COLD), a one-line reason, and a suggested next step, judged on fit, budget, and urgency. The form text goes into the prompt marked as data, not commands.
+4. **AI Classify (Gemini 4 Hydrogen, backup Gemini 3.5 Flash-Lite)** — scores the lead 0–100 with a category (HOT / WARM / COLD), a one-line reason, and a suggested next step, judged on fit, budget, and urgency. The form text goes into the prompt marked as data, not commands. If the main call fails or its answer is unusable, the backup model scores the lead instead; if both fail, the lead goes to Needs Review (step 5).
 5. **Parse & Validate** — the AI's answer is checked field by field. Bad output or a failed call never becomes a made-up score: the lead is logged with Status **Needs Review** and gets its own alert.
-6. **Append to Leads Sheet** — the full record, with score and reasoning, lands in one clean row.
+6. **Append to Leads Sheet** — the full record, with score, reasoning, and the name of the model that scored it (the **Model** column), lands in one clean row.
 7. **Instant Alert** — HOT and WARM leads trigger an immediate Gmail alert with everything you need to reply. COLD leads are logged silently.
 8. **Error workflow** (separate file) — if anything in the chain fails, you get a failure alert naming the node and the error, so a lead is never lost silently.
 
@@ -66,11 +66,11 @@ Full sample data, with the expected result for each lead: [`sample-leads.csv`](s
 
 ## Tested on
 
-**9 Nov 2026 — the hardened workflow (the files in this repo), in a local n8n 2.46.6.** All 5 sample cases behaved correctly: Priya Sharma scored HOT 95 with an alert; Mark Jensen HOT 95; Ananya Desai WARM; the repeat Priya submission was caught as a duplicate; the Ravi Kumar spam pitch scored COLD 0, logged with no alert. The prompt-injection case was ignored as instructions and scored COLD 20. An empty-fields submission was logged as Invalid.
+**28 Nov 2026 — the two-model version (the files in this repo), in a local n8n 2.46.6.** Models: **Gemini 4 Hydrogen** (main) and **Gemini 3.5 Flash-Lite** (backup), free tier, temp 0.2. The full test list passed in **both Asia/Kolkata and UTC**, with identical outcomes: a normal HOT lead, a WARM lead, the Ravi Kumar spam pitch (COLD, no alert), an invalid email and an empty submission (both logged as Invalid), a duplicate (logged, not rescored), a corrected resubmission after an Invalid row (processed normally), a prompt-injection message (kept inside the data markers, scored COLD), the main model returning unusable output (backup scored instead), the main call failing (backup scored instead), and both models failing (lead logged as Needs Review with its own alert). HOT and WARM leads raised the instant alert on both the main and the backup path; COLD leads never did. Which model scored each lead was recorded in the sheet's Model column on every path.
 
-- **Tested live:** the AI scoring calls (real Gemini API). The model answering in this run was **Gemini 3.1 Flash-Lite** (temp 0.2).
-- **Tested with stubbed nodes:** Google Sheets and Gmail were stand-ins in that run; the sheet writes, dedupe lookup and alert sends follow the tested node logic but were not exercised against a real Google account in this run.
-- **Still needs a live test:** scoring on **Gemini 3.8 Flash** — the model the shipped workflow calls. It returned 503/429 errors on the test day, so its scores are not yet verified. A standalone run of the scoring prompt on 3.1 Flash-Lite the same day matched expectations (Priya 95 HOT, Mark 95 HOT, Ananya 65 WARM, Ravi 0 COLD).
+- **Tested live:** standalone scoring calls on both models with the sample leads. Gemini 4 Hydrogen scored every completed call correctly (Priya HOT 95, Mark HOT 90–95, Ravi spam COLD, Ananya WARM 65); **2 of its 8 calls failed with HTTP 503** — the backup model exists for exactly this. Gemini 3.5 Flash-Lite scored 4 of 4 correctly. The failure paths in n8n were exercised with real Google 400 responses (placeholder key).
+- **Tested with stubbed nodes:** in the n8n runs, Google Sheets and Gmail were stand-ins, and the success-path AI answers were canned Gemini-shaped responses; the sheet writes, dedupe lookup and alert sends follow the tested node logic but were not exercised against a real Google account in this run. One backup-path run kept the real Gmail alert node: its content resolved correctly from the backup-scored lead (the send itself failed on the missing local credentials, which is the designed loud failure).
+- **Still needs a live test:** a full run against a real Google account (Sheets + Gmail connected) on this version — the previous version passed that check locally on 9 Nov 2026 (5 sample cases, spam included).
 
 ## Sample input → output
 
@@ -98,14 +98,16 @@ Full sample data, with the expected result for each lead: [`sample-leads.csv`](s
 - **Two submissions at the same moment can both slip past dedupe.** Both can pass the lookup before either row is written, because a spreadsheet has no lock.
 - **An Invalid row does not block a corrected resubmission.** If someone's first attempt was invalid, their fixed second attempt is processed normally. Duplicate and Needs Review rows do count as existing.
 - **The error workflow cannot be linked inside an exported file.** After import, select it once in the main workflow's Settings (setup step 7 above).
-- **Scores depend on the model.** The shipped workflow calls Gemini 3.8 Flash; the latest retest ran on Gemini 3.1 Flash-Lite. After any model change, the results need a retest before they can be trusted.
+- **Scores depend on the model.** Main: Gemini 4 Hydrogen; backup: Gemini 3.5 Flash-Lite. Scores vary slightly between runs and models (categories were stable in every test). After any model change, the results need a retest before they can be trusted.
+- **The main model can be briefly unavailable.** Gemini 4 Hydrogen returned HTTP 503 on 2 of 8 calls on 2026-11-28; the backup covers a failed or unusable main call, and a simultaneous outage of both models lands the lead in Needs Review by design. Free-tier rate limits apply per model — keep daily volume modest.
 
 ## Tech stack
 
 | Piece | Used for |
 |---|---|
-| n8n | Workflow engine — form, logic, orchestration (23 nodes + 2-node error workflow) |
-| Google Gemini 3.8 Flash | Lead scoring and reasoning (free API key from Google AI Studio) |
+| n8n | Workflow engine — form, logic, orchestration (26 nodes + 2-node error workflow) |
+| Google Gemini 4 Hydrogen | Lead scoring and reasoning — main model (free API key from Google AI Studio) |
+| Google Gemini 3.5 Flash-Lite | Backup scoring model — used when the main call fails or returns unusable output |
 | Google Sheets | Lead log — also the dedupe source of truth |
 | Gmail | Instant alerts for HOT / WARM leads, and failure alerts |
 
@@ -122,9 +124,9 @@ Full sample data, with the expected result for each lead: [`sample-leads.csv`](s
 1. **Install n8n** locally (`npx n8n`) or use any n8n instance.
 2. **Import both JSON files** (Workflows → ⋯ → Import from File).
 3. **Create a Google Sheet** with a tab named `Leads` and these headers in row 1:
-   `Received At | Name | Email | Phone | Company | Service | Budget | Message | Score | Category | Reason | Next Action | Status`
+   `Received At | Name | Email | Phone | Company | Service | Budget | Message | Score | Category | Reason | Next Action | Status | Model` — the Model column records which model scored each lead (or that none could).
 4. **Connect your Google account** in all the Google Sheets nodes and both Gmail nodes (OAuth, one click each), and point every Sheets node at your sheet (replace `YOUR_GOOGLE_SHEET_ID`).
-5. **Get a free Gemini API key** from [Google AI Studio](https://aistudio.google.com/apikey) and replace `YOUR_GEMINI_API_KEY` in the **x-goog-api-key header** of the *AI Classify — Gemini* node. The key never goes in the URL.
+5. **Get a free Gemini API key** from [Google AI Studio](https://aistudio.google.com/apikey) and replace `YOUR_GEMINI_API_KEY` in the **x-goog-api-key header** of both AI nodes (*AI Classify — Gemini* and *AI Classify — Backup (3.5 Flash-Lite)*). The key never goes in the URL.
 6. **Replace `YOUR_EMAIL@example.com`** in both Gmail nodes with the inbox that should receive alerts.
 7. **Error workflow:** open the main workflow → Settings → Error Workflow → select *Error Handler — Lead Triage Alerts*.
 8. **Activate** the workflow and open the form URL (`/form/lead-intake`) to submit test leads from `sample-leads.csv`.
