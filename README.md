@@ -21,12 +21,10 @@ A **lead** is a potential customer who asks about your service. **Triage** means
 
 **Who it is for.** Any small business that receives enquiries through a website and loses them in a shared inbox: clinics, real-estate offices, salons, agencies, home services, consultants. In a client build, the form, the scoring rules and the alert all run inside that business's own accounts.
 
-<!-- SCREENSHOTS — captures from the 20 Dec 2026 live run; uncomment each line when the matching file lands in assets/
 ![Workflow canvas](assets/workflow-canvas.png)
 ![Lead form](assets/lead-form.png)
-![Leads sheet with scored rows](assets/leads-sheet.png)
-![Instant HOT alert email](assets/hot-alert.png)
--->
+![Successful execution](assets/execution.png)
+<!-- pending captures: leads-sheet.png, hot-alert.png -->
 
 ## How it works
 
