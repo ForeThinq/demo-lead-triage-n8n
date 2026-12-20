@@ -9,7 +9,7 @@
 
 Built by [Forethinq Labs](https://github.com/ForeThinq) as a working demo of the lead-flow automation we sell. Import it, connect your own accounts, and run it — everything below is exactly what the workflow does.
 
-**Status:** Two-model version — 26 nodes. Live end-to-end verified 20 Dec 2026 in a local n8n (2.46.6) with real Google Sheets + Gmail; earlier full test list passed 28 Nov 2026: the full test list passed in both Asia/Kolkata and UTC — normal, invalid, empty, duplicate, resubmission after Invalid, spam, prompt injection, AI failure and API-down paths, on both the main and backup models. Scoring is done by **Gemini 4 Hydrogen** (main) with **Gemini 3.5 Flash-Lite** as backup — see **Tested on**. The first live run was 5 Nov 2026 with real form submissions; the model behind those scores can't be verified because the saved execution output is gone.
+**Status:** Two-model version — 26 nodes. Live end-to-end verified 20 Dec 2026 in a local n8n (2.46.6) with real Google Sheets + Gmail; earlier full test list passed 28 Nov 2026: the full test list passed in both Asia/Kolkata and UTC — normal, invalid, empty, duplicate, resubmission after Invalid, spam, prompt injection, AI failure and API-down paths, on both the main and backup models. Scoring is done by **Gemini 3.5 Flash-Lite** (main) with **Gemini 4 Hydrogen** as backup — see **Tested on**. The first live run was 5 Nov 2026 with real form submissions; the model behind those scores can't be verified because the saved execution output is gone.
 
 ## What this is
 
@@ -44,7 +44,7 @@ flowchart LR
 1. **Lead Form** — a hosted n8n form (name, email, phone, company, service, budget, message).
 2. **Validate & Normalize** — cleans the input and lowercases the email. An invalid submission (no name, bad email, empty message) is still logged in the sheet with Status **Invalid** — never dropped silently.
 3. **Dedupe Check** — a filtered lookup reads only the rows for this one email address (it no longer reads the whole sheet). A repeat enquiry is logged with Status **Duplicate**: no second scoring, no second alert.
-4. **AI Classify (Gemini 4 Hydrogen, backup Gemini 3.5 Flash-Lite)** — scores the lead 0–100 with a category (HOT / WARM / COLD), a one-line reason, and a suggested next step, judged on fit, budget, and urgency. The form text goes into the prompt marked as data, not commands. If the main call fails or its answer is unusable, the backup model scores the lead instead; if both fail, the lead goes to Needs Review (step 5).
+4. **AI Classify (Gemini 3.5 Flash-Lite, backup Gemini 4 Hydrogen)** — scores the lead 0–100 with a category (HOT / WARM / COLD), a one-line reason, and a suggested next step, judged on fit, budget, and urgency. The form text goes into the prompt marked as data, not commands. If the main call fails or its answer is unusable, the backup model scores the lead instead; if both fail, the lead goes to Needs Review (step 5).
 5. **Parse & Validate** — the AI's answer is checked field by field. Bad output or a failed call never becomes a made-up score: the lead is logged with Status **Needs Review** and gets its own alert.
 6. **Append to Leads Sheet** — the full record, with score, reasoning, and the name of the model that scored it (the **Model** column), lands in one clean row.
 7. **Instant Alert** — HOT and WARM leads trigger an immediate Gmail alert with everything you need to reply. COLD leads are logged silently.
@@ -68,7 +68,7 @@ Full sample data, with the expected result for each lead: [`sample-leads.csv`](s
 
 - **Tested live:** standalone scoring calls on both models with the sample leads. Gemini 4 Hydrogen scored every completed call correctly (Priya HOT 95, Mark HOT 90–95, Ravi spam COLD, Ananya WARM 65); **2 of its 8 calls failed with HTTP 503** — the backup model exists for exactly this. Gemini 3.5 Flash-Lite scored 4 of 4 correctly. The failure paths in n8n were exercised with real Google 400 responses (placeholder key).
 - **Tested with stubbed nodes:** in the n8n runs, Google Sheets and Gmail were stand-ins, and the success-path AI answers were canned Gemini-shaped responses; the sheet writes, dedupe lookup and alert sends follow the tested node logic but were not exercised against a real Google account in this run. One backup-path run kept the real Gmail alert node: its content resolved correctly from the backup-scored lead (the send itself failed on the missing local credentials, which is the designed loud failure).
-- **Live end-to-end, 20 Dec 2026:** full run on a local n8n with real Google Sheets + Gmail connected and real Gemini calls. Five fake leads: HOT 95 with a filled alert email, WARM 45 with alert, spam COLD 0 with no alert, a duplicate logged without rescoring, and an invalid email rejected by the form. Plainly: **Gemini 4 Hydrogen errored on every live call that day; the backup, Gemini 3.5 Flash-Lite, scored every lead** — the fallback path is what carried the run, and the sheet's Model column shows it. One bug was found and fixed in this run: the alert email fields were empty because the Sheets append output uses column-name keys; the alert now reads those.
+- **Live end-to-end, 20 Dec 2026:** full run on a local n8n with real Google Sheets + Gmail connected and real Gemini calls. Five fake leads: HOT 95 with a filled alert email, WARM 45 with alert, spam COLD 0 with no alert, a duplicate logged without rescoring, and an invalid email rejected by the form. Plainly: **Gemini 4 Hydrogen errored on every live call that day; the backup, Gemini 3.5 Flash-Lite, scored every lead** — the fallback path is what carried the run, and the sheet's Model column shows it. One bug was found and fixed in this run: the alert email fields were empty because the Sheets append output uses column-name keys; the alert now reads those. **21 Dec 2026:** main and backup swapped — 3.5 Flash-Lite is now main because it scored every live lead; 4 Hydrogen is backup. The swapped file itself has not had a fresh live run yet.
 
 ## Sample input → output
 
@@ -96,7 +96,7 @@ Full sample data, with the expected result for each lead: [`sample-leads.csv`](s
 - **Two submissions at the same moment can both slip past dedupe.** Both can pass the lookup before either row is written, because a spreadsheet has no lock.
 - **An Invalid row does not block a corrected resubmission.** If someone's first attempt was invalid, their fixed second attempt is processed normally. Duplicate and Needs Review rows do count as existing.
 - **The error workflow cannot be linked inside an exported file.** After import, select it once in the main workflow's Settings (setup step 7 above).
-- **Scores depend on the model.** Main: Gemini 4 Hydrogen; backup: Gemini 3.5 Flash-Lite. Scores vary slightly between runs and models (categories were stable in every test). After any model change, the results need a retest before they can be trusted.
+- **Scores depend on the model.** Main: Gemini 3.5 Flash-Lite; backup: Gemini 4 Hydrogen. Scores vary slightly between runs and models (categories were stable in every test). After any model change, the results need a retest before they can be trusted.
 - **The main model can be briefly unavailable.** Gemini 4 Hydrogen returned HTTP 503 on 2 of 8 calls on 2026-11-28; the backup covers a failed or unusable main call, and a simultaneous outage of both models lands the lead in Needs Review by design. Free-tier rate limits apply per model — keep daily volume modest.
 
 ## Tech stack
@@ -104,7 +104,7 @@ Full sample data, with the expected result for each lead: [`sample-leads.csv`](s
 | Piece | Used for |
 |---|---|
 | n8n | Workflow engine — form, logic, orchestration (26 nodes + 2-node error workflow) |
-| Google Gemini 4 Hydrogen | Lead scoring and reasoning — main model (free API key from Google AI Studio) |
+| Google Gemini 3.5 Flash-Lite | Lead scoring and reasoning — main model (free API key from Google AI Studio) |
 | Google Gemini 3.5 Flash-Lite | Backup scoring model — used when the main call fails or returns unusable output |
 | Google Sheets | Lead log — also the dedupe source of truth |
 | Gmail | Instant alerts for HOT / WARM leads, and failure alerts |
