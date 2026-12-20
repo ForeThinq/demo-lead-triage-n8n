@@ -22,10 +22,12 @@ A **lead** is a potential customer who asks about your service. **Triage** means
 **Who it is for.** Any small business that receives enquiries through a website and loses them in a shared inbox: clinics, real-estate offices, salons, agencies, home services, consultants. In a client build, the form, the scoring rules and the alert all run inside that business's own accounts.
 
 <!-- SCREENSHOTS — embeds ready, uncomment each line when the matching file lands in assets/ (see shot list; nothing here is faked, all captures are from a real local run)
+<!-- SCREENSHOTS — captures from the 20 Dec 2026 live run; uncomment each line when the matching file lands in assets/
 ![Workflow canvas](assets/workflow-canvas.png)
 ![Lead form](assets/lead-form.png)
 ![Leads sheet with scored rows](assets/leads-sheet.png)
 ![Instant HOT alert email](assets/hot-alert.png)
+--->
 -->
 
 ## How it works
@@ -70,7 +72,7 @@ Full sample data, with the expected result for each lead: [`sample-leads.csv`](s
 
 - **Tested live:** standalone scoring calls on both models with the sample leads. Gemini 4 Hydrogen scored every completed call correctly (Priya HOT 95, Mark HOT 90–95, Ravi spam COLD, Ananya WARM 65); **2 of its 8 calls failed with HTTP 503** — the backup model exists for exactly this. Gemini 3.5 Flash-Lite scored 4 of 4 correctly. The failure paths in n8n were exercised with real Google 400 responses (placeholder key).
 - **Tested with stubbed nodes:** in the n8n runs, Google Sheets and Gmail were stand-ins, and the success-path AI answers were canned Gemini-shaped responses; the sheet writes, dedupe lookup and alert sends follow the tested node logic but were not exercised against a real Google account in this run. One backup-path run kept the real Gmail alert node: its content resolved correctly from the backup-scored lead (the send itself failed on the missing local credentials, which is the designed loud failure).
-- **Still needs a live test:** a full run against a real Google account (Sheets + Gmail connected) on this version — the previous version passed that check locally on 9 Nov 2026 (5 sample cases, spam included).
+- **Live end-to-end, 20 Dec 2026:** full run on a local n8n with real Google Sheets + Gmail connected and real Gemini calls. Five fake leads: HOT 95 with a filled alert email, WARM 45 with alert, spam COLD 0 with no alert, a duplicate logged without rescoring, and an invalid email rejected by the form. Plainly: **Gemini 4 Hydrogen errored on every live call that day; the backup, Gemini 3.5 Flash-Lite, scored every lead** — the fallback path is what carried the run, and the sheet's Model column shows it. One bug was found and fixed in this run: the alert email fields were empty because the Sheets append output uses column-name keys; the alert now reads those.
 
 ## Sample input → output
 
