@@ -27,7 +27,6 @@ A **lead** is a potential customer who asks about your service. **Triage** means
 ![Leads sheet with scored rows](assets/leads-sheet.png)
 ![Instant HOT alert email](assets/hot-alert.png)
 -->
--->
 
 ## How it works
 
