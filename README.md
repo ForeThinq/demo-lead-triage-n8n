@@ -9,7 +9,7 @@
 
 Built by [Forethinq Labs](https://github.com/ForeThinq) as a working demo of the lead-flow automation we sell. Import it, connect your own accounts, and run it — everything below is exactly what the workflow does.
 
-**Status:** Two-model version — 26 nodes. Retested on 28 Nov 2026 in a local n8n (2.46.6): the full test list passed in both Asia/Kolkata and UTC — normal, invalid, empty, duplicate, resubmission after Invalid, spam, prompt injection, AI failure and API-down paths, on both the main and backup models. Scoring is done by **Gemini 4 Hydrogen** (main) with **Gemini 3.5 Flash-Lite** as backup — see **Tested on**. The first live run was 5 Nov 2026 with real form submissions; the model behind those scores can't be verified because the saved execution output is gone.
+**Status:** Two-model version — 26 nodes. Live end-to-end verified 20 Dec 2026 in a local n8n (2.46.6) with real Google Sheets + Gmail; earlier full test list passed 28 Nov 2026: the full test list passed in both Asia/Kolkata and UTC — normal, invalid, empty, duplicate, resubmission after Invalid, spam, prompt injection, AI failure and API-down paths, on both the main and backup models. Scoring is done by **Gemini 4 Hydrogen** (main) with **Gemini 3.5 Flash-Lite** as backup — see **Tested on**. The first live run was 5 Nov 2026 with real form submissions; the model behind those scores can't be verified because the saved execution output is gone.
 
 ## What this is
 
@@ -21,13 +21,12 @@ A **lead** is a potential customer who asks about your service. **Triage** means
 
 **Who it is for.** Any small business that receives enquiries through a website and loses them in a shared inbox: clinics, real-estate offices, salons, agencies, home services, consultants. In a client build, the form, the scoring rules and the alert all run inside that business's own accounts.
 
-<!-- SCREENSHOTS — embeds ready, uncomment each line when the matching file lands in assets/ (see shot list; nothing here is faked, all captures are from a real local run)
 <!-- SCREENSHOTS — captures from the 20 Dec 2026 live run; uncomment each line when the matching file lands in assets/
 ![Workflow canvas](assets/workflow-canvas.png)
 ![Lead form](assets/lead-form.png)
 ![Leads sheet with scored rows](assets/leads-sheet.png)
 ![Instant HOT alert email](assets/hot-alert.png)
---->
+-->
 -->
 
 ## How it works
